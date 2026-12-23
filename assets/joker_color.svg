@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#145340"/>
+      <stop offset=".48" stop-color="#0B3B2D"/>
+      <stop offset="1" stop-color="#062018"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F3DC9B"/>
+      <stop offset=".5" stop-color="#D8AF56"/>
+      <stop offset="1" stop-color="#A87525"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F06A6A"/>
+      <stop offset="1" stop-color="#A12622"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6EA8FE"/>
+      <stop offset="1" stop-color="#173F8A"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="5" width="290" height="410" rx="22" fill="url(#bg)" stroke="url(#gold)" stroke-width="8"/>
+  <rect x="20" y="20" width="260" height="380" rx="14" fill="none" stroke="url(#gold)" stroke-width="3"/>
+  <path d="M150 86 88 164 122 150 150 214 178 150 212 164Z" fill="url(#red)" stroke="#F3DC9B" stroke-width="4"/>
+  <path d="M150 86 122 150 150 138 178 150Z" fill="url(#blue)"/>
+  <circle cx="88" cy="164" r="13" fill="#F3DC9B" stroke="#D8AF56" stroke-width="4"/>
+  <circle cx="212" cy="164" r="13" fill="#F3DC9B" stroke="#D8AF56" stroke-width="4"/>
+  <circle cx="150" cy="86" r="13" fill="#F3DC9B" stroke="#D8AF56" stroke-width="4"/>
+  <ellipse cx="150" cy="244" rx="68" ry="78" fill="#F7F0DF" stroke="url(#gold)" stroke-width="6"/>
+  <path d="M150 166v156" stroke="#D8AF56" stroke-width="3" opacity=".45"/>
+  <circle cx="124" cy="226" r="9" fill="#145340"/>
+  <circle cx="176" cy="226" r="9" fill="#A12622"/>
+  <path d="M120 272q30 28 60 0" fill="none" stroke="#A12622" stroke-width="6" stroke-linecap="round"/>
+  <path d="M108 318 150 352 192 318 178 366 122 366Z" fill="url(#blue)" stroke="#F3DC9B" stroke-width="3"/>
+  <text x="150" y="396" text-anchor="middle" font-family="Georgia, serif" font-size="28" font-weight="700" letter-spacing="5" fill="url(#gold)">JOKER</text>
+  <text x="40" y="70" font-family="Georgia, serif" font-size="40" font-weight="700" fill="#F3DC9B">J</text>
+  <text x="260" y="70" text-anchor="end" font-family="Georgia, serif" font-size="40" font-weight="700" fill="#F3DC9B">J</text>
+  <text x="42" y="366" font-family="Georgia, serif" font-size="42" fill="#F3DC9B">♥</text>
+  <text x="258" y="366" text-anchor="end" font-family="Georgia, serif" font-size="42" fill="#F3DC9B">♦</text>
+</svg>

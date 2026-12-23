@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>RIMZA — الباصرة الملكية</title>
+  <meta name="description" content="RIMZA — الباصرة الملكية: لعبة أوراق عربية ملكية متجاوبة وقابلة للتثبيت مع لعب أوفلاين وأونلاين.">
+  <meta name="theme-color" content="#062018">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="RIMZA">
+  <link rel="stylesheet" href="styles.css">
+  <script src="firebase-config.js"></script>
+</head>
+<body data-table-theme="emerald" data-face="classic" data-back="arabesque">
+  <div id="app">
+    <section id="screen-login" class="screen screen-login active" aria-labelledby="login-title">
+      <div class="login-shell">
+        <img class="royal-banner" src="assets/royal-banner.svg" alt="RIMZA — الباصرة الملكية">
+        <h1 id="login-title" class="sr-only">RIMZA — الباصرة الملكية</h1>
+        <div id="login-card-fan" class="login-card-fan" aria-hidden="true"></div>
+        <div class="login-actions">
+          <button id="google-login" class="btn btn-gold btn-large" type="button">
+            <span class="google-mark" aria-hidden="true">G</span>
+            تسجيل دخول Google
+          </button>
+          <button id="play-offline" class="btn btn-outline btn-large" type="button">اللعب أوفلاين مباشرة</button>
+          <button id="install-app" class="btn btn-ghost hidden" type="button">تثبيت التطبيق على الجهاز</button>
+          <button id="login-settings" class="btn btn-ghost" type="button">الإعدادات والمظهر</button>
+        </div>
+        <p id="firebase-note" class="note">اللعب الأوفلاين يعمل دون إنترنت. اللعب الأونلاين يحتاج إعداد Firebase.</p>
+      </div>
+    </section>
+
+    <section id="screen-lobby" class="screen" aria-labelledby="lobby-title">
+      <header class="top-bar">
+        <button id="lobby-back" class="icon-btn" type="button" aria-label="رجوع">→</button>
+        <h1 id="lobby-title">اللوبي الملكي</h1>
+        <div class="top-bar-actions">
+          <button id="lobby-rules" class="icon-btn" type="button" aria-label="القوانين">؟</button>
+          <button id="lobby-settings" class="icon-btn" type="button" aria-label="الإعدادات">⚙</button>
+        </div>
+      </header>
+      <main class="lobby-content">
+        <section class="profile-card glass-panel">
+          <div id="lobby-avatar" class="avatar avatar-large">👑</div>
+          <div class="profile-copy">
+            <strong id="lobby-name">لاعب ملكي</strong>
+            <span id="lobby-stats">0 فوز · 0 خسارة · 0 مباريات</span>
+          </div>
+          <span class="royal-chip">عضو ملكي</span>
+        </section>
+
+        <div class="mode-tabs" role="tablist" aria-label="نمط اللعب">
+          <button class="mode-tab active" data-mode="offline" type="button" role="tab">أوفلاين ضد البوتات</button>
+          <button class="mode-tab" data-mode="online" type="button" role="tab">أونلاين</button>
+        </div>
+
+        <section id="offline-panel" class="panel glass-panel" aria-label="إعدادات اللعب الأوفلاين">
+          <div class="option-group">
+            <label>عدد اللاعبين</label>
+            <div id="player-count" class="segmented">
+              <button class="active" data-value="2" type="button">لاعبان · 1 ضد 1</button>
+              <button data-value="4" type="button">4 لاعبين · فريقان</button>
+            </div>
+          </div>
+          <div class="option-group">
+            <label>قانون الولد والجوكر</label>
+            <div id="law-choice" class="segmented">
+              <button class="active" data-value="A" type="button">القانون A · الولد يأخذ الجوكر</button>
+              <button data-value="B" type="button">القانون B · الولد يطابق ولدًا فقط</button>
+            </div>
+          </div>
+          <button id="start-offline" class="btn btn-gold btn-large" type="button">ابدأ المباراة الملكية</button>
+        </section>
+
+        <section id="online-panel" class="panel glass-panel hidden" aria-label="اللعب الأونلاين">
+          <div id="online-signed-out">
+            <h2>ادخل إلى الغرف الملكية</h2>
+            <p>سجّل دخولك بـ Google لإنشاء غرفة أو الانضمام إلى لاعب آخر.</p>
+            <button id="online-google" class="btn btn-gold" type="button">تسجيل دخول Google</button>
+          </div>
+          <div id="online-signed-in" class="hidden">
+            <div class="option-group">
+              <label>عدد اللاعبين في الغرفة</label>
+              <div id="online-player-count" class="segmented">
+                <button class="active" data-value="2" type="button">لاعبان</button>
+                <button data-value="4" type="button">4 لاعبين</button>
+              </div>
+            </div>
+            <div class="option-group">
+              <label>قانون الغرفة</label>
+              <div id="online-law-choice" class="segmented">
+                <button class="active" data-value="A" type="button">القانون A</button>
+                <button data-value="B" type="button">القانون B</button>
+              </div>
+            </div>
+            <div class="online-actions">
+              <button id="create-private" class="btn btn-outline" type="button">إنشاء غرفة خاصة</button>
+              <button id="create-public" class="btn btn-outline" type="button">مطابقة سريعة / غرفة عامة</button>
+            </div>
+            <div class="join-room">
+              <input id="join-code" inputmode="text" maxlength="6" autocomplete="off" placeholder="كود من 6 أحرف" aria-label="كود الغرفة">
+              <button id="join-room" class="btn btn-gold" type="button">انضمام بالكود</button>
+            </div>
+            <div class="public-rooms-heading">
+              <h3>غرف عامة متاحة</h3>
+              <button id="refresh-rooms" class="btn btn-ghost btn-small" type="button">تحديث</button>
+            </div>
+            <div id="public-rooms" class="public-rooms"></div>
+            <div id="waiting-room" class="waiting-room hidden">
+              <div class="waiting-heading">
+                <span>غرفة الانتظار</span>
+                <strong id="waiting-code" dir="ltr"></strong>
+              </div>
+              <div id="waiting-players" class="waiting-players"></div>
+              <div class="waiting-actions">
+                <button id="start-room" class="btn btn-gold hidden" type="button">ابدأ اللعب</button>
+                <button id="leave-room" class="btn btn-outline" type="button">مغادرة الغرفة</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <button id="show-rules" class="btn btn-ghost rules-button" type="button">اطّلع على القوانين الرسمية للباصرة</button>
+      </main>
+    </section>
+
+    <section id="screen-table" class="screen screen-table" aria-labelledby="table-title">
+      <h1 id="table-title" class="sr-only">طاولة الباصرة الملكية</h1>
+      <header class="table-topbar">
+        <div id="scoreboard" class="scoreboard"></div>
+        <div class="table-meta">
+          <span id="round-counter" class="meta-chip">الحصة 1</span>
+          <span id="deck-counter" class="meta-chip">المخزون 36</span>
+          <button id="table-rules" class="icon-btn" type="button" aria-label="القوانين">؟</button>
+          <button id="table-settings" class="icon-btn" type="button" aria-label="الإعدادات">⚙</button>
+        </div>
+      </header>
+      <div id="table-status" class="status-bar" role="status" aria-live="polite">جاري تجهيز الطاولة…</div>
+      <main id="game-table" class="game-table">
+        <div id="opponents" class="opponents"></div>
+        <div id="table-felt" class="table-felt">
+          <div id="field-cards" class="field-cards"></div>
+        </div>
+      </main>
+      <footer class="hand-area">
+        <div id="hand-info" class="hand-info"></div>
+        <div id="hand-fan" class="hand-fan" aria-label="أوراق يدك"></div>
+      </footer>
+    </section>
+
+    <section id="screen-settings" class="screen" aria-labelledby="settings-title">
+      <header class="top-bar">
+        <button id="settings-back" class="icon-btn" type="button" aria-label="رجوع">→</button>
+        <h1 id="settings-title">الإعدادات والمظهر</h1>
+        <span class="top-bar-spacer"></span>
+      </header>
+      <main class="settings-content">
+        <section class="preview-panel glass-panel">
+          <h2>معاينة حية</h2>
+          <div id="settings-preview" class="settings-preview"></div>
+        </section>
+
+        <section class="panel glass-panel">
+          <h2>الملف الشخصي</h2>
+          <label class="field-label" for="profile-name">الاسم المعروض</label>
+          <input id="profile-name" class="text-input" maxlength="24" autocomplete="name">
+          <span class="field-label">الصورة الرمزية</span>
+          <div id="avatar-options" class="avatar-grid"></div>
+        </section>
+
+        <section class="panel glass-panel">
+          <h2>الصوت والمؤثرات</h2>
+          <label class="switch-row">
+            <span>تفعيل المؤثرات الصوتية</span>
+            <input id="sound-enabled" type="checkbox" role="switch">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <label class="field-label" for="sound-volume">مستوى الصوت</label>
+          <div class="range-row">
+            <input id="sound-volume" type="range" min="0" max="1" step="0.05">
+            <output id="volume-value" for="sound-volume">60%</output>
+          </div>
+        </section>
+
+        <section class="panel glass-panel">
+          <h2>ثيم الطاولة</h2>
+          <div id="table-themes" class="theme-grid"></div>
+        </section>
+
+        <section class="panel glass-panel">
+          <h2>تصميم وجه الأوراق</h2>
+          <div id="face-designs" class="design-grid"></div>
+        </section>
+
+        <section class="panel glass-panel">
+          <h2>تصميم ظهر الأوراق</h2>
+          <div id="back-designs" class="design-grid"></div>
+        </section>
+
+        <button id="settings-logout" class="btn btn-outline hidden" type="button">تسجيل الخروج</button>
+        <button id="settings-install" class="btn btn-ghost hidden" type="button">تثبيت التطبيق</button>
+      </main>
+    </section>
+  </div>
+
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div id="modal" class="modal glass-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button id="modal-close" class="icon-btn modal-close" type="button" aria-label="إغلاق">×</button>
+      <h2 id="modal-title"></h2>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <noscript>يلزم تفعيل JavaScript لتشغيل RIMZA.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

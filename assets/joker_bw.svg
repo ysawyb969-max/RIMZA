@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E8E8E8"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="5" width="290" height="410" rx="22" fill="url(#paper)" stroke="#111" stroke-width="8"/>
+  <rect x="20" y="20" width="260" height="380" rx="14" fill="none" stroke="#111" stroke-width="3"/>
+  <text x="34" y="70" font-family="Georgia, serif" font-size="42" font-weight="700" fill="#111">J</text>
+  <text x="266" y="70" text-anchor="end" font-family="Georgia, serif" font-size="42" font-weight="700" fill="#111">J</text>
+  <path d="M150 92 92 166 122 154 150 214 178 154 208 166Z" fill="#111"/>
+  <path d="M150 106 112 154 150 138 188 154Z" fill="#FFF" stroke="#111" stroke-width="4"/>
+  <circle cx="92" cy="166" r="12" fill="#FFF" stroke="#111" stroke-width="5"/>
+  <circle cx="208" cy="166" r="12" fill="#FFF" stroke="#111" stroke-width="5"/>
+  <circle cx="150" cy="92" r="12" fill="#FFF" stroke="#111" stroke-width="5"/>
+  <ellipse cx="150" cy="242" rx="66" ry="76" fill="#FFF" stroke="#111" stroke-width="6"/>
+  <path d="M150 166v152M84 242h132" stroke="#111" stroke-width="3" opacity=".35"/>
+  <circle cx="126" cy="226" r="8" fill="#111"/>
+  <circle cx="174" cy="226" r="8" fill="#111"/>
+  <path d="M122 272q28 24 56 0" fill="none" stroke="#111" stroke-width="6" stroke-linecap="round"/>
+  <path d="M110 318 150 350 190 318 176 366 124 366Z" fill="#111"/>
+  <text x="150" y="394" text-anchor="middle" font-family="Georgia, serif" font-size="28" font-weight="700" letter-spacing="5" fill="#111">JOKER</text>
+  <text x="42" y="366" font-family="Georgia, serif" font-size="42" fill="#111">♠</text>
+  <text x="258" y="366" text-anchor="end" font-family="Georgia, serif" font-size="42" fill="#111">♣</text>
+</svg>
