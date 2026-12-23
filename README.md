@@ -54,6 +54,10 @@ firebase deploy --only storage
 
 اللعب الأوفلاين لا يحتاج Firebase ويعمل دون إنترنت بعد أول تحميل.
 
+## Capacitor للأندرويد وiOS
+
+المشروعان `android/` و`ios/` مُجهزان عبر Capacitor 8 مع Firebase Authentication وMessaging. الهوية المقترحة `com.rimza.royalbasira`. بعد تعديل الويب نفّذ `npm run capacitor:sync`، وتفاصيل Firebase والتوقيع وAPK/AAB/IPA في `NATIVE_SETUP.md`.
+
 ## التثبيت
 
 على iPhone/iPad استخدم Safari ← مشاركة ← إضافة إلى الشاشة الرئيسية. على Android استخدم قائمة المتصفح ← تثبيت التطبيق. يتطلب التثبيت خدمة HTTPS أو `localhost`.
