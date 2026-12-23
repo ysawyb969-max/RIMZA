@@ -4,6 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "esbuild js/app.js --bundle --format=esm --outfile=dist/app.js --minify",
     "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "firebase": "^12.19.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.14.7"
   }
 }

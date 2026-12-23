@@ -1,25 +1,71 @@
+import { initializeApp, getApps } from 'firebase/app';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  onAuthStateChanged,
+  signOut as firebaseSignOut,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updateProfile
+} from 'firebase/auth';
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  getDoc,
+  updateDoc,
+  collection,
+  query,
+  where,
+  getDocs,
+  onSnapshot,
+  runTransaction,
+  serverTimestamp,
+  orderBy,
+  limit,
+  addDoc,
+  arrayUnion,
+  arrayRemove,
+  increment,
+  writeBatch
+} from 'firebase/firestore';
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { getMessaging, getToken, onMessage, isSupported as isMessagingSupported } from 'firebase/messaging';
 import { RimzaGame } from './game.js';
 
-const FIREBASE_VERSION = '10.12.2';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let servicesPromise = null;
 
 export function firebaseConfigured() {
-  const config = window.RIMZA_FIREBASE_CONFIG;
-  return Boolean(config && config.apiKey && config.authDomain && config.projectId && config.appId);
+  const config = globalThis.RIMZA_FIREBASE_CONFIG;
+  return Boolean(
+    config &&
+    config.apiKey &&
+    config.authDomain &&
+    config.projectId &&
+    config.appId &&
+    config.storageBucket &&
+    config.messagingSenderId
+  );
 }
 
 async function loadServices() {
   if (!firebaseConfigured()) throw new Error('Firebase is not configured');
-  const [appModule, authModule, firestoreModule] = await Promise.all([
-    import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-app.js`),
-    import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-auth.js`),
-    import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-firestore.js`)
-  ]);
-  const config = window.RIMZA_FIREBASE_CONFIG;
-  const app = appModule.getApps().length ? appModule.getApps()[0] : appModule.initializeApp(config);
-  const auth = authModule.getAuth(app);
-  const db = firestoreModule.getFirestore(app);
-  return { appModule, authModule, firestoreModule, app, auth, db };
+  if (!servicesPromise) {
+    servicesPromise = Promise.resolve().then(() => {
+      const config = globalThis.RIMZA_FIREBASE_CONFIG;
+      const app = getApps().length ? getApps()[0] : initializeApp(config);
+      return {
+        app,
+        auth: getAuth(app),
+        db: getFirestore(app),
+        storage: getStorage(app)
+      };
+    });
+  }
+  return servicesPromise;
 }
 
 function makeCode() {
@@ -43,6 +89,7 @@ export class FirebaseOnline {
     this.services = null;
     this.unsubscribeAuth = null;
     this.unsubscribeRoom = null;
+    this.unsubscribePosts = null;
     this.currentRoomCode = null;
     this.applyingRequest = false;
   }
@@ -54,11 +101,11 @@ export class FirebaseOnline {
   async init() {
     if (!firebaseConfigured()) return false;
     this.services = await loadServices();
-    const { authModule } = this.services;
-    this.unsubscribeAuth = authModule.onAuthStateChanged(this.services.auth, async user => {
+    this.unsubscribeAuth = onAuthStateChanged(this.services.auth, async user => {
       if (user) {
-        const stats = await this.getStats(user.uid).catch(() => null);
-        this.callbacks.onAuth?.(user, stats);
+        await this.ensureUserProfile(user).catch(() => {});
+        const userStats = await this.getStats(user.uid).catch(() => null);
+        this.callbacks.onAuth?.(user, userStats);
       } else {
         this.callbacks.onAuth?.(null, null);
       }
@@ -66,27 +113,61 @@ export class FirebaseOnline {
     return true;
   }
 
+  async ensureUserProfile(user, profile = {}) {
+    this.services = this.services || await loadServices();
+    const reference = doc(this.services.db, 'users', user.uid);
+    const snapshot = await getDoc(reference);
+    const existing = snapshot.exists() ? snapshot.data() : {};
+    const data = {
+      uid: user.uid,
+      name: profile.name || existing.name || user.displayName || 'لاعب ملكي',
+      avatar: profile.avatar || existing.avatar || '👑',
+      photoURL: user.photoURL || '',
+      lastLoginAt: serverTimestamp()
+    };
+    if (snapshot.exists()) {
+      await updateDoc(reference, data);
+    } else {
+      await setDoc(reference, { ...data, createdAt: serverTimestamp() });
+    }
+    return data;
+  }
+
   async signIn() {
     this.services = this.services || await loadServices();
-    const { authModule } = this.services;
-    const provider = new authModule.GoogleAuthProvider();
+    const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     try {
-      return await authModule.signInWithPopup(this.services.auth, provider);
+      return await signInWithPopup(this.services.auth, provider);
     } catch (error) {
       if (error.code === 'auth/popup-blocked' || error.code === 'auth/operation-not-supported-in-this-environment') {
-        return authModule.signInWithRedirect(this.services.auth, provider);
+        return signInWithRedirect(this.services.auth, provider);
       }
       throw error;
     }
   }
 
+  async registerWithEmail({ name, email, password, avatar = '👑' }) {
+    this.services = this.services || await loadServices();
+    const credential = await createUserWithEmailAndPassword(this.services.auth, email, password);
+    await updateProfile(credential.user, { displayName: name });
+    await this.ensureUserProfile(credential.user, { name, avatar });
+    return credential;
+  }
+
+  async signInWithEmail({ email, password }) {
+    this.services = this.services || await loadServices();
+    return signInWithEmailAndPassword(this.services.auth, email, password);
+  }
+
   async signOut() {
     if (!this.services) return;
     this.unsubscribeRoom?.();
+    this.unsubscribePosts?.();
     this.unsubscribeRoom = null;
+    this.unsubscribePosts = null;
     this.currentRoomCode = null;
-    await this.services.authModule.signOut(this.services.auth);
+    await firebaseSignOut(this.services.auth);
   }
 
   async readyUser() {
@@ -97,7 +178,6 @@ export class FirebaseOnline {
 
   async createRoom({ isPublic = false, playerCount = 2, law = 'A', profile = {} } = {}) {
     const user = await this.readyUser();
-    const { firestoreModule, db } = this.services;
     const code = makeCode();
     const room = {
       code,
@@ -108,13 +188,13 @@ export class FirebaseOnline {
       law,
       players: [playerFromUser(user, profile)],
       playerIds: [user.uid],
-      createdAt: firestoreModule.serverTimestamp(),
-      updatedAt: firestoreModule.serverTimestamp(),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
       game: null,
       moveRequest: null,
       lastMoveRequestId: null
     };
-    await firestoreModule.setDoc(firestoreModule.doc(db, 'rooms', code), room);
+    await setDoc(doc(this.services.db, 'rooms', code), room);
     this.currentRoomCode = code;
     this.subscribeRoom(code);
     return room;
@@ -123,9 +203,8 @@ export class FirebaseOnline {
   async joinRoom(code, profile = {}) {
     const user = await this.readyUser();
     const normalized = code.trim().toUpperCase();
-    const { firestoreModule, db } = this.services;
-    const reference = firestoreModule.doc(db, 'rooms', normalized);
-    await firestoreModule.runTransaction(db, async transaction => {
+    const reference = doc(this.services.db, 'rooms', normalized);
+    await runTransaction(this.services.db, async transaction => {
       const snapshot = await transaction.get(reference);
       if (!snapshot.exists()) throw new Error('Room not found');
       const room = snapshot.data();
@@ -135,7 +214,7 @@ export class FirebaseOnline {
       transaction.update(reference, {
         players: [...room.players, playerFromUser(user, profile)],
         playerIds: [...(room.playerIds || room.players.map(player => player.uid)), user.uid],
-        updatedAt: firestoreModule.serverTimestamp()
+        updatedAt: serverTimestamp()
       });
     });
     this.currentRoomCode = normalized;
@@ -145,13 +224,12 @@ export class FirebaseOnline {
 
   async listPublicRooms() {
     this.services = this.services || await loadServices();
-    const { firestoreModule, db } = this.services;
-    const query = firestoreModule.query(
-      firestoreModule.collection(db, 'rooms'),
-      firestoreModule.where('isPublic', '==', true),
-      firestoreModule.where('status', '==', 'waiting')
+    const roomsQuery = query(
+      collection(this.services.db, 'rooms'),
+      where('isPublic', '==', true),
+      where('status', '==', 'waiting')
     );
-    const snapshot = await firestoreModule.getDocs(query);
+    const snapshot = await getDocs(roomsQuery);
     return snapshot.docs.map(document => document.data()).sort((a, b) => {
       const aTime = a.createdAt?.toMillis?.() || 0;
       const bTime = b.createdAt?.toMillis?.() || 0;
@@ -161,9 +239,8 @@ export class FirebaseOnline {
 
   subscribeRoom(code) {
     this.unsubscribeRoom?.();
-    const { firestoreModule, db } = this.services;
-    const reference = firestoreModule.doc(db, 'rooms', code);
-    this.unsubscribeRoom = firestoreModule.onSnapshot(reference, snapshot => {
+    const reference = doc(this.services.db, 'rooms', code);
+    this.unsubscribeRoom = onSnapshot(reference, snapshot => {
       if (!snapshot.exists()) return;
       const room = snapshot.data();
       this.callbacks.onRoom?.(room);
@@ -192,12 +269,11 @@ export class FirebaseOnline {
       isBot: false,
       uid: player.uid
     }));
-    const { firestoreModule, db } = this.services;
-    await firestoreModule.updateDoc(firestoreModule.doc(db, 'rooms', room.code), {
+    await updateDoc(doc(this.services.db, 'rooms', room.code), {
       status: 'playing',
       game: game.serialize(),
-      startedAt: firestoreModule.serverTimestamp(),
-      updatedAt: firestoreModule.serverTimestamp()
+      startedAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
     });
     return game;
   }
@@ -205,15 +281,14 @@ export class FirebaseOnline {
   async requestMove(room, cardId) {
     const user = await this.readyUser();
     if (room.hostId === user.uid) return this.applyHostMove(room, cardId);
-    const { firestoreModule, db } = this.services;
-    await firestoreModule.updateDoc(firestoreModule.doc(db, 'rooms', room.code), {
+    await updateDoc(doc(this.services.db, 'rooms', room.code), {
       moveRequest: {
         id: `${user.uid}_${Date.now()}`,
         uid: user.uid,
         cardId,
-        createdAt: firestoreModule.serverTimestamp()
+        createdAt: serverTimestamp()
       },
-      updatedAt: firestoreModule.serverTimestamp()
+      updatedAt: serverTimestamp()
     });
     return null;
   }
@@ -226,28 +301,26 @@ export class FirebaseOnline {
     if (seat < 0) throw new Error('Player is not in room');
     const game = RimzaGame.fromJSON(room.game);
     const result = game.playCard(seat, cardId);
-    const { firestoreModule, db } = this.services;
-    await firestoreModule.updateDoc(firestoreModule.doc(db, 'rooms', room.code), {
+    await updateDoc(doc(this.services.db, 'rooms', room.code), {
       game: result.state,
       status: result.state.status === 'gameOver' ? 'finished' : 'playing',
       moveRequest: null,
       lastMoveRequestId: requestId,
-      updatedAt: firestoreModule.serverTimestamp()
+      updatedAt: serverTimestamp()
     });
     return result;
   }
 
   async leaveRoom(room) {
     if (!room || !this.user) return;
-    const { firestoreModule, db } = this.services;
-    const reference = firestoreModule.doc(db, 'rooms', room.code);
+    const reference = doc(this.services.db, 'rooms', room.code);
     if (room.hostId === this.user.uid) {
-      await firestoreModule.updateDoc(reference, { status: 'closed', updatedAt: firestoreModule.serverTimestamp() });
+      await updateDoc(reference, { status: 'closed', updatedAt: serverTimestamp() });
     } else {
-      await firestoreModule.updateDoc(reference, {
+      await updateDoc(reference, {
         players: room.players.filter(player => player.uid !== this.user.uid),
         playerIds: (room.playerIds || room.players.map(player => player.uid)).filter(uid => uid !== this.user.uid),
-        updatedAt: firestoreModule.serverTimestamp()
+        updatedAt: serverTimestamp()
       });
     }
     this.unsubscribeRoom?.();
@@ -257,16 +330,14 @@ export class FirebaseOnline {
 
   async getStats(uid) {
     this.services = this.services || await loadServices();
-    const { firestoreModule, db } = this.services;
-    const snapshot = await firestoreModule.getDoc(firestoreModule.doc(db, 'users', uid, 'stats', 'global'));
+    const snapshot = await getDoc(doc(this.services.db, 'users', uid, 'stats', 'global'));
     return snapshot.exists() ? snapshot.data() : { wins: 0, losses: 0, matches: 0, basiras: 0 };
   }
 
   async recordResult(uid, { won = false, basiras = 0 } = {}) {
     this.services = this.services || await loadServices();
-    const { firestoreModule, db } = this.services;
-    const reference = firestoreModule.doc(db, 'users', uid, 'stats', 'global');
-    await firestoreModule.runTransaction(db, async transaction => {
+    const reference = doc(this.services.db, 'users', uid, 'stats', 'global');
+    await runTransaction(this.services.db, async transaction => {
       const snapshot = await transaction.get(reference);
       const current = snapshot.exists() ? snapshot.data() : { wins: 0, losses: 0, matches: 0, basiras: 0 };
       transaction.set(reference, {
@@ -274,8 +345,131 @@ export class FirebaseOnline {
         losses: (current.losses || 0) + (won ? 0 : 1),
         matches: (current.matches || 0) + 1,
         basiras: (current.basiras || 0) + basiras,
-        updatedAt: firestoreModule.serverTimestamp()
+        updatedAt: serverTimestamp()
       });
     });
+  }
+
+  async subscribeToPosts(callback) {
+    await this.readyUser();
+    this.unsubscribePosts?.();
+    const postsQuery = query(collection(this.services.db, 'posts'), orderBy('createdAt', 'desc'), limit(30));
+    this.unsubscribePosts = onSnapshot(postsQuery, snapshot => {
+      callback(snapshot.docs.map(document => ({ id: document.id, ...document.data() })));
+    }, error => this.callbacks.onError?.(error));
+  }
+
+  async uploadMedia(file) {
+    const user = await this.readyUser();
+    if (!file || (!file.type.startsWith('image/') && !file.type.startsWith('video/'))) {
+      throw new Error('Unsupported media type');
+    }
+    if (file.size > 50 * 1024 * 1024) throw new Error('Media is too large');
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const reference = storageRef(this.services.storage, `users/${user.uid}/media/${Date.now()}_${safeName}`);
+    await uploadBytes(reference, file, { contentType: file.type });
+    const url = await getDownloadURL(reference);
+    return { url, mediaType: file.type.startsWith('image/') ? 'image' : 'video' };
+  }
+
+  async createPost({ title, body, mediaFile = null, profile: profileOptions = {} }) {
+    const user = await this.readyUser();
+    const profile = await this.ensureUserProfile(user, profileOptions);
+    let mediaUrl = '';
+    let mediaType = null;
+    if (mediaFile) {
+      const media = await this.uploadMedia(mediaFile);
+      mediaUrl = media.url;
+      mediaType = media.mediaType;
+    }
+    if (!title.trim() && !body.trim() && !mediaUrl) throw new Error('Post is empty');
+    await addDoc(collection(this.services.db, 'posts'), {
+      authorId: user.uid,
+      authorName: profile.name,
+      authorAvatar: profile.avatar,
+      title: title.trim(),
+      body: body.trim(),
+      mediaUrl,
+      mediaType,
+      likeCount: 0,
+      likedBy: [],
+      commentCount: 0,
+      createdAt: serverTimestamp()
+    });
+  }
+
+  async toggleLike(postId) {
+    const user = await this.readyUser();
+    const postReference = doc(this.services.db, 'posts', postId);
+    const likeReference = doc(this.services.db, 'likes', `${postId}_${user.uid}`);
+    await runTransaction(this.services.db, async transaction => {
+      const postSnapshot = await transaction.get(postReference);
+      const likeSnapshot = await transaction.get(likeReference);
+      if (!postSnapshot.exists()) throw new Error('Post not found');
+      const post = postSnapshot.data();
+      if (likeSnapshot.exists()) {
+        transaction.delete(likeReference);
+        transaction.update(postReference, {
+          likeCount: Math.max(0, (post.likeCount || 0) - 1),
+          likedBy: arrayRemove(user.uid),
+          updatedAt: serverTimestamp()
+        });
+      } else {
+        transaction.set(likeReference, { postId, uid: user.uid, createdAt: serverTimestamp() });
+        transaction.update(postReference, {
+          likeCount: (post.likeCount || 0) + 1,
+          likedBy: arrayUnion(user.uid),
+          updatedAt: serverTimestamp()
+        });
+      }
+    });
+  }
+
+  async getComments(postId) {
+    await this.readyUser();
+    const commentsQuery = query(collection(this.services.db, 'posts', postId, 'comments'), orderBy('createdAt', 'asc'));
+    const snapshot = await getDocs(commentsQuery);
+    return snapshot.docs.map(document => ({ id: document.id, ...document.data() }));
+  }
+
+  async addComment(postId, body, { profile: profileOptions = {} } = {}) {
+    const user = await this.readyUser();
+    if (!body.trim()) throw new Error('Comment is empty');
+    const profile = await this.ensureUserProfile(user, profileOptions);
+    const batch = writeBatch(this.services.db);
+    const commentReference = doc(collection(this.services.db, 'posts', postId, 'comments'));
+    batch.set(commentReference, {
+      authorId: user.uid,
+      authorName: profile.name,
+      authorAvatar: profile.avatar,
+      body: body.trim(),
+      createdAt: serverTimestamp()
+    });
+    batch.update(doc(this.services.db, 'posts', postId), {
+      commentCount: increment(1),
+      updatedAt: serverTimestamp()
+    });
+    await batch.commit();
+  }
+
+  async enableNotifications() {
+    const user = await this.readyUser();
+    if (!('Notification' in globalThis)) throw new Error('Notifications are not supported');
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') throw new Error('Notification permission denied');
+    if (!await isMessagingSupported()) throw new Error('FCM is not supported');
+    const config = globalThis.RIMZA_FIREBASE_CONFIG;
+    if (!config.messagingVapidKey) throw new Error('Missing VAPID key');
+    const registration = await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+    const messaging = getMessaging(this.services.app);
+    const token = await getToken(messaging, { vapidKey: config.messagingVapidKey, serviceWorkerRegistration: registration });
+    if (!token) throw new Error('Could not get FCM token');
+    await setDoc(doc(this.services.db, 'users', user.uid, 'fcmTokens', token), {
+      uid: user.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    onMessage(messaging, payload => this.callbacks.onNotification?.(payload));
+    return true;
   }
 }

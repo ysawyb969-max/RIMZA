@@ -1,16 +1,10 @@
-const CACHE_NAME = 'rimza-royal-v1';
+const CACHE_NAME = 'rimza-royal-v2';
 const APP_SHELL = [
   './index.html',
   './styles.css',
   './manifest.json',
   './firebase-config.js',
-  './js/app.js',
-  './js/cards.js',
-  './js/game.js',
-  './js/bots.js',
-  './js/audio.js',
-  './js/storage.js',
-  './js/firebase.js',
+  './dist/app.js',
   './assets/icon.svg',
   './assets/icon-192.png',
   './assets/icon-512.png',

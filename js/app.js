@@ -39,6 +39,10 @@ let currentUser = null;
 let onlineStats = null;
 let currentRoom = null;
 let publicRooms = [];
+let posts = [];
+let commentsByPost = new Map();
+let commentsPostId = null;
+let postsSubscribedFor = null;
 let deferredInstallPrompt = null;
 let toastTimer = null;
 
@@ -46,7 +50,8 @@ const audio = new AudioEngine(settings);
 const online = new FirebaseOnline({
   onAuth: handleAuth,
   onRoom: handleRoom,
-  onError: handleOnlineError
+  onError: handleOnlineError,
+  onNotification: handleNotification
 });
 
 function escapeHtml(value) {
@@ -214,9 +219,16 @@ function renderOnlinePanel() {
     : 'اللعب الأوفلاين يعمل دون إنترنت. اللعب الأونلاين يحتاج إعداد Firebase.';
   $('online-signed-out').classList.toggle('hidden', Boolean(currentUser));
   $('online-signed-in').classList.toggle('hidden', !currentUser);
-  if (!currentUser) return;
+  if (!currentUser) {
+    posts = [];
+    postsSubscribedFor = null;
+    renderPostsFeed();
+    return;
+  }
   renderPublicRooms();
   renderWaitingRoom();
+  renderPostsFeed();
+  ensurePostsSubscription();
 }
 
 function renderPublicRooms() {
@@ -243,6 +255,151 @@ function renderWaitingRoom() {
   </div>`).join('');
   const isHost = currentUser && currentRoom.hostId === currentUser.uid;
   $('start-room').classList.toggle('hidden', !isHost || currentRoom.players.length !== currentRoom.playerCount);
+}
+
+async function ensurePostsSubscription() {
+  if (!currentUser || postsSubscribedFor === currentUser.uid) return;
+  postsSubscribedFor = currentUser.uid;
+  try {
+    await online.subscribeToPosts(handlePosts);
+  } catch (error) {
+    postsSubscribedFor = null;
+    handleOnlineError(error);
+  }
+}
+
+function handlePosts(nextPosts) {
+  posts = nextPosts;
+  renderPostsFeed();
+}
+
+function renderPostsFeed() {
+  if (!posts.length) {
+    $('posts-feed').innerHTML = '<div class="empty-state">لا توجد منشورات بعد. كن أول من يكتب في المجلس.</div>';
+    return;
+  }
+  $('posts-feed').innerHTML = posts.map(post => {
+    const liked = post.likedBy?.includes(currentUser?.uid);
+    const commentsOpen = commentsPostId === post.id;
+    const comments = commentsByPost.get(post.id) || [];
+    const media = post.mediaUrl
+      ? post.mediaType === 'video'
+        ? `<video class="post-media" controls playsinline src="${escapeHtml(post.mediaUrl)}"></video>`
+        : `<img class="post-media" src="${escapeHtml(post.mediaUrl)}" alt="وسائط المنشور" loading="lazy">`
+      : '';
+    const commentsHtml = commentsOpen ? `<div class="post-comments">
+      ${comments.length ? comments.map(comment => `<div class="comment">
+        <span class="avatar">${escapeHtml(comment.authorAvatar || '👑')}</span>
+        <p><strong>${escapeHtml(comment.authorName)}</strong><br>${escapeHtml(comment.body)}</p>
+      </div>`).join('') : '<div class="empty-state">لا تعليقات بعد</div>'}
+      <form class="comment-form" data-post-id="${escapeHtml(post.id)}">
+        <input name="comment" maxlength="500" placeholder="اكتب تعليقًا..." aria-label="نص التعليق" required>
+        <button class="btn btn-outline btn-small" type="submit">إضافة</button>
+      </form>
+    </div>` : '';
+    return `<article class="post-card" data-post-id="${escapeHtml(post.id)}">
+      <div class="post-header">
+        <span class="avatar">${escapeHtml(post.authorAvatar || '👑')}</span>
+        <span class="post-author"><strong>${escapeHtml(post.authorName)}</strong><small>${post.commentCount || 0} تعليقات</small></span>
+      </div>
+      ${post.title ? `<h3>${escapeHtml(post.title)}</h3>` : ''}
+      ${post.body ? `<p>${escapeHtml(post.body)}</p>` : ''}
+      ${media}
+      <div class="post-actions">
+        <button class="btn btn-ghost btn-small like-post ${liked ? 'active' : ''}" data-post-id="${escapeHtml(post.id)}" type="button" aria-pressed="${liked ? 'true' : 'false'}">♥ ${post.likeCount || 0}</button>
+        <button class="btn btn-ghost btn-small toggle-comments" data-post-id="${escapeHtml(post.id)}" type="button">${commentsOpen ? 'إخفاء التعليقات' : 'التعليقات'}</button>
+      </div>
+      ${commentsHtml}
+    </article>`;
+  }).join('');
+}
+
+async function toggleComments(postId) {
+  if (commentsPostId === postId) {
+    commentsPostId = null;
+    renderPostsFeed();
+    return;
+  }
+  commentsPostId = postId;
+  try {
+    const comments = await online.getComments(postId);
+    commentsByPost.set(postId, comments);
+    renderPostsFeed();
+  } catch (error) {
+    commentsPostId = null;
+    handleOnlineError(error);
+  }
+}
+
+async function createPost() {
+  const title = $('post-title').value;
+  const body = $('post-body').value;
+  const mediaFile = $('post-media').files[0] || null;
+  if (!title.trim() && !body.trim() && !mediaFile) {
+    toast('اكتب شيئًا أو أرفق صورة/فيديو أولًا');
+    return;
+  }
+  $('create-post').disabled = true;
+  try {
+    await online.createPost({ title, body, mediaFile, profile });
+    $('post-title').value = '';
+    $('post-body').value = '';
+    $('post-media').value = '';
+    toast('تم نشر المنشور في المجلس');
+  } catch (error) {
+    handleOnlineError(error);
+  } finally {
+    $('create-post').disabled = false;
+  }
+}
+
+async function enableNotifications() {
+  if (!firebaseConfigured()) {
+    showFirebaseHelp();
+    return;
+  }
+  try {
+    await online.enableNotifications();
+    toast('تم تفعيل إشعارات RIMZA');
+  } catch (error) {
+    if (error.message === 'Missing VAPID key') {
+      showModal('إعداد إشعارات FCM', '<p>أضف مفتاح VAPID من Firebase Console ← Cloud Messaging ← Web push certificates إلى `messagingVapidKey` في `firebase-config.js`.</p>');
+    } else {
+      handleOnlineError(error);
+    }
+  }
+}
+
+function handleNotification(payload) {
+  const title = payload.notification?.title || 'RIMZA';
+  const body = payload.notification?.body || 'لديك تحديث جديد في المجلس.';
+  toast(`${title} — ${body}`);
+}
+
+async function emailAuth(mode) {
+  if (!firebaseConfigured()) {
+    showFirebaseHelp();
+    return;
+  }
+  const email = $('auth-email').value.trim();
+  const password = $('auth-password').value;
+  if (!email || !password) {
+    toast('أدخل البريد وكلمة المرور');
+    return;
+  }
+  try {
+    if (mode === 'register') {
+      await online.registerWithEmail({ name: profile.name, email, password, avatar: profile.avatar });
+      toast('تم إنشاء حسابك بنجاح');
+    } else {
+      await online.signInWithEmail({ email, password });
+      toast('تم تسجيل الدخول');
+    }
+    lobbyMode = 'online';
+    showScreen('lobby');
+  } catch (error) {
+    handleOnlineError(error);
+  }
 }
 
 function renderSettings() {
@@ -515,6 +672,12 @@ function handleAuth(user, userStats) {
   if (!user) {
     currentRoom = null;
     onlineStats = null;
+    posts = [];
+    commentsByPost = new Map();
+    commentsPostId = null;
+    postsSubscribedFor = null;
+  } else {
+    ensurePostsSubscription();
   }
   updateProfileUI();
   if (currentScreen === 'lobby') renderOnlinePanel();
@@ -559,9 +722,26 @@ function handleOnlineError(error) {
     'Sign in required': 'سجّل دخولك أولًا',
     'Only the host can start': 'المضيف فقط يمكنه بدء اللعب',
     'Waiting for players': 'بانتظار اكتمال اللاعبين',
-    'Only the host can apply moves': 'المضيف فقط يطبّق الحركات'
+    'Only the host can apply moves': 'المضيف فقط يطبّق الحركات',
+    'Post not found': 'المنشور غير موجود',
+    'Post is empty': 'المنشور فارغ',
+    'Comment is empty': 'التعليق فارغ',
+    'Unsupported media type': 'نوع الملف غير مدعوم؛ استخدم صورة أو فيديو',
+    'Media is too large': 'الملف كبير؛ الحد الأقصى 50 ميجابايت',
+    'Missing VAPID key': 'إشعارات FCM تحتاج مفتاح VAPID',
+    'Notification permission denied': 'تم رفض صلاحية الإشعارات',
+    'Notifications are not supported': 'الإشعارات غير مدعومة على هذا المتصفح'
   };
-  toast(messages[error.message] || 'تعذرت العملية الأونلاين. تحقق من الاتصال وإعداد Firebase.');
+  const authMessages = {
+    'auth/email-already-in-use': 'البريد الإلكتروني مستخدم بالفعل',
+    'auth/invalid-email': 'البريد الإلكتروني غير صالح',
+    'auth/weak-password': 'كلمة المرور ضعيفة؛ استخدم 6 أحرف على الأقل',
+    'auth/invalid-credential': 'بيانات الدخول غير صحيحة',
+    'auth/wrong-password': 'بيانات الدخول غير صحيحة',
+    'auth/user-not-found': 'بيانات الدخول غير صحيحة',
+    'auth/popup-closed-by-user': 'تم إغلاق نافذة تسجيل الدخول'
+  };
+  toast(authMessages[error.code] || messages[error.message] || 'تعذرت العملية الأونلاين. تحقق من الاتصال وإعداد Firebase.');
 }
 
 async function createRoom(isPublic) {
@@ -688,6 +868,47 @@ function bindEvents() {
   $('play-offline').addEventListener('click', () => { lobbyMode = 'offline'; showScreen('lobby'); });
   $('google-login').addEventListener('click', signInWithGoogle);
   $('online-google').addEventListener('click', signInWithGoogle);
+  $('email-register').addEventListener('click', () => emailAuth('register'));
+  $('email-login').addEventListener('click', () => emailAuth('login'));
+  $('create-post').addEventListener('click', createPost);
+  $('enable-notifications').addEventListener('click', enableNotifications);
+  $('posts-feed').addEventListener('click', async event => {
+    const likeButton = event.target.closest('.like-post');
+    const commentsButton = event.target.closest('.toggle-comments');
+    if (commentsButton) {
+      await toggleComments(commentsButton.dataset.postId);
+      return;
+    }
+    if (!likeButton) return;
+    likeButton.disabled = true;
+    try {
+      await online.toggleLike(likeButton.dataset.postId);
+    } catch (error) {
+      handleOnlineError(error);
+    } finally {
+      likeButton.disabled = false;
+    }
+  });
+  $('posts-feed').addEventListener('submit', async event => {
+    const form = event.target.closest('.comment-form');
+    if (!form) return;
+    event.preventDefault();
+    const input = form.elements.comment;
+    const body = input.value;
+    if (!body.trim()) return;
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+      await online.addComment(form.dataset.postId, body, { profile });
+      const comments = await online.getComments(form.dataset.postId);
+      commentsByPost.set(form.dataset.postId, comments);
+      renderPostsFeed();
+    } catch (error) {
+      handleOnlineError(error);
+    } finally {
+      button.disabled = false;
+    }
+  });
   $('login-settings').addEventListener('click', openSettings);
   $('lobby-settings').addEventListener('click', openSettings);
   $('table-settings').addEventListener('click', openSettings);
@@ -824,6 +1045,10 @@ function bindEvents() {
       await online.signOut();
       currentUser = null;
       onlineStats = null;
+      posts = [];
+      commentsByPost = new Map();
+      commentsPostId = null;
+      postsSubscribedFor = null;
       updateProfileUI();
       showScreen('login');
       toast('تم تسجيل الخروج');

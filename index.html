@@ -82,6 +82,14 @@
             <h2>ادخل إلى الغرف الملكية</h2>
             <p>سجّل دخولك بـ Google لإنشاء غرفة أو الانضمام إلى لاعب آخر.</p>
             <button id="online-google" class="btn btn-gold" type="button">تسجيل دخول Google</button>
+            <div class="email-auth">
+              <input id="auth-email" type="email" autocomplete="email" placeholder="البريد الإلكتروني" aria-label="البريد الإلكتروني">
+              <input id="auth-password" type="password" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور">
+              <div class="online-actions">
+                <button id="email-register" class="btn btn-outline" type="button">إنشاء حساب</button>
+                <button id="email-login" class="btn btn-ghost" type="button">دخول بالبريد</button>
+              </div>
+            </div>
           </div>
           <div id="online-signed-in" class="hidden">
             <div class="option-group">
@@ -122,6 +130,19 @@
                 <button id="leave-room" class="btn btn-outline" type="button">مغادرة الغرفة</button>
               </div>
             </div>
+            <section id="social-panel" class="social-panel" aria-label="مجلس RIMZA">
+              <div class="social-heading">
+                <h2>مجلس RIMZA</h2>
+                <button id="enable-notifications" class="btn btn-ghost btn-small" type="button">تفعيل الإشعارات</button>
+              </div>
+              <div class="post-composer">
+                <input id="post-title" type="text" maxlength="80" placeholder="عنوان المنشور" aria-label="عنوان المنشور">
+                <textarea id="post-body" rows="3" maxlength="1000" placeholder="شارك خبرك أو تعليقك مع المجلس..." aria-label="نص المنشور"></textarea>
+                <input id="post-media" type="file" accept="image/*,video/*" aria-label="صورة أو فيديو">
+                <button id="create-post" class="btn btn-gold" type="button">نشر في المجلس</button>
+              </div>
+              <div id="posts-feed" class="posts-feed"></div>
+            </section>
           </div>
         </section>
 
@@ -217,6 +238,6 @@
   </div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <noscript>يلزم تفعيل JavaScript لتشغيل RIMZA.</noscript>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="dist/app.js"></script>
 </body>
 </html>
