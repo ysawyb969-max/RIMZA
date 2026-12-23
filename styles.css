@@ -1003,6 +1003,7 @@ input:not([type]),
   filter: drop-shadow(0 0 9px rgba(216, 175, 86, .95));
 }
 
+.hand-card.action-win,
 .hand-card.action-basira {
   filter: drop-shadow(0 0 9px rgba(120, 224, 176, .9));
 }
