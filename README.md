@@ -40,8 +40,8 @@ python3 -m http.server 8080
 1. فعّل providers Google وEmail/Password من Authentication.
 2. أنشئ Cloud Firestore وFirebase Storage وCloud Messaging.
 3. أضف نطاق موقعك إلى Authorized domains.
-4. أضف `apiKey` و`messagingVapidKey` محليًا إلى `firebase-config.js` عند الحاجة. **لا تcommit مفاتيح API أو مفاتيح VAPID إلى المستودع العام.**
-5. انشر قواعد الأمان:
+4. أضف `apiKey` و`messagingVapidKey` محليًا عند الحاجة. لبناء Capacitor انسخ الملف إلى `firebase-config.local.js` وعبئه هناك؛ الملف مستثنى من Git. **لا تcommit أي مفاتيح API أو VAPID إلى المستودع العام.**
+5. بعد مراجعة قواعد الأمان والموافقة عليها، انشرها:
 
 ```bash
 firebase deploy --only firestore:rules

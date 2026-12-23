@@ -480,7 +480,7 @@ export class FirebaseOnline {
     const messaging = getMessaging(this.services.app);
     const token = await getToken(messaging, { vapidKey: config.messagingVapidKey, serviceWorkerRegistration: registration });
     if (!token) throw new Error('Could not get FCM token');
-    await setDoc(doc(this.services.db, 'users', user.uid, 'fcmTokens', token), {
+    await setDoc(doc(this.services.db, 'users', user.uid, 'fcmTokens', encodeURIComponent(token)), {
       uid: user.uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
@@ -494,7 +494,7 @@ export class FirebaseOnline {
     if (permission.receive !== 'granted') throw new Error('Notification permission denied');
     const { token } = await FirebaseMessaging.getToken();
     if (!token) throw new Error('Could not get FCM token');
-    const saveToken = async value => setDoc(doc(this.services.db, 'users', user.uid, 'fcmTokens', value), {
+    const saveToken = async value => setDoc(doc(this.services.db, 'users', user.uid, 'fcmTokens', encodeURIComponent(value)), {
       uid: user.uid,
       platform: 'native',
       createdAt: serverTimestamp(),

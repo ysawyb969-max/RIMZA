@@ -28,7 +28,7 @@ npm test
 npm run capacitor:sync
 ```
 
-بعد أي تعديل على الويب أو Firebase، نفّذ `npm run capacitor:sync` مرة أخرى.
+لأندرويد فقط، نفّذ `npm run build && npx cap sync android` بعد أي تعديل على الويب أو Firebase، لتجنب مزامنة iOS.
 
 ## Android
 
@@ -54,9 +54,9 @@ npm run capacitor:sync
 
 ## Firebase Web وCapacitor
 
-- أضف `apiKey` و`messagingVapidKey` محليًا إلى `firebase-config.js` للويب؛ لا ترفعهما إلى المستودع.
+- لبناء Capacitor محليًا، انسخ `firebase-config.js` إلى `firebase-config.local.js` وعبئ الحقول اللازمة هناك. الملف مستثنى من Git، و`npm run build` يستخدم نسخه داخل `public/firebase-config.js` دون تعديل الملف الم tracked.
 - فعّل Google وEmail/Password Authentication وFirestore وStorage وCloud Messaging.
-- انشر `firestore.rules` و`storage.rules` وأضف نطاق الويب إلى Authorized domains.
+- بعد مراجعة `firestore.rules` و`storage.rules` والموافقة عليها، انشرهما وأضف نطاق الويب إلى Authorized domains.
 - داخل Capacitor يستخدم Google Sign-In المسار Native عبر `skipNativeAuth: true` ثم ينشئ credential الخاص بـ Firebase JS SDK. Firestore وStorage يستمران عبر SDK الويب داخل WebView.
 
 ## نتائج البناء والمتطلبات المتبقية
