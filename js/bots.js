@@ -20,7 +20,9 @@ export function chooseBotCard(game, seat, rng = Math.random) {
     return pick(hand, rng);
   }
 
-  const captures = hand.filter(id => game.getCardAction(seat, id) === 'capture');
+  const captures = hand.filter(id => ['capture', 'basira', 'win'].includes(game.getCardAction(seat, id)));
+  const winning = hand.find(id => game.getCardAction(seat, id) === 'win');
+  if (winning) return winning;
   if (captures.length) {
     const fieldPoints = state.field.reduce((total, entry) => total + cardPoints(entry.id), 0);
     const ranked = captures.map(id => ({

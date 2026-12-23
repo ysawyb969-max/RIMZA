@@ -46,32 +46,28 @@ test('initial deal gives six cards per player and six field cards', () => {
   assert.equal(four.state.deck.length, 24);
 });
 
-test('ordinary basira adds ten plus the card value', () => {
-  const game = controlled({
-    hands: [['2_clubs', '4_hearts'], ['3_hearts', '4_clubs']],
-    field: []
-  });
-  const result = game.playCard(0, '2_clubs');
+function throwAndMatch(first, second) {
+  const game = controlled({ hands: [[first, '4_hearts'], [second, '4_clubs']] });
+  assert.equal(game.playCard(0, first).action.type, 'play');
+  assert.deepEqual(game.state.scores, [0, 0]);
+  return { game, result: game.playCard(1, second) };
+}
+
+test('matching a lone card thrown on an empty field is a basira', () => {
+  const { game, result } = throwAndMatch('7_hearts', '7_clubs');
   assert.equal(result.action.type, 'basira');
-  assert.equal(result.action.gained, 12);
-  assert.equal(game.state.scores[0], 12);
-  assert.equal(game.state.currentTurn, 1);
+  assert.deepEqual(game.state.scores, [0, 10]);
+  assert.equal(game.state.field.length, 0);
 });
 
 test('jack and ace basira use their official bonuses', () => {
-  const jack = controlled({ hands: [['J_spades', '4_hearts'], ['3_hearts', '4_clubs']] });
-  jack.playCard(0, 'J_spades');
-  assert.equal(jack.state.scores[0], 21);
-
-  const ace = controlled({ hands: [['A_hearts', '4_hearts'], ['3_hearts', '4_clubs']] });
-  ace.playCard(0, 'A_hearts');
-  assert.equal(ace.state.scores[0], 11);
+  assert.deepEqual(throwAndMatch('J_spades', 'J_hearts').game.state.scores, [0, 22]);
+  assert.deepEqual(throwAndMatch('A_spades', 'A_hearts').game.state.scores, [0, 12]);
 });
 
-test('joker basira immediately awards the match to the opponent', () => {
-  const game = controlled({ hands: [['joker_bw', '2_hearts'], ['3_hearts', '4_clubs']] });
-  const result = game.playCard(0, 'joker_bw');
-  assert.equal(result.action.type, 'jokerLoss');
+test('matching a lone joker wins the match for the matcher', () => {
+  const { game, result } = throwAndMatch('joker_bw', 'joker_color');
+  assert.equal(result.action.type, 'jokerWin');
   assert.equal(game.state.status, 'gameOver');
   assert.equal(game.state.winnerTeam, 1);
 });
@@ -79,11 +75,11 @@ test('joker basira immediately awards the match to the opponent', () => {
 test('matching rank captures the whole field', () => {
   const game = controlled({
     hands: [['5_clubs', '4_hearts'], ['3_hearts', '4_clubs']],
-    field: ['5_hearts']
+    field: ['9_hearts', '5_hearts']
   });
   const result = game.playCard(0, '5_clubs');
   assert.equal(result.action.type, 'capture');
-  assert.deepEqual(result.action.capturedIds, ['5_hearts', '5_clubs']);
+  assert.deepEqual(result.action.capturedIds, ['9_hearts', '5_hearts', '5_clubs']);
   assert.equal(game.state.field.length, 0);
   assert.equal(game.state.lastCapturer, 0);
 });
@@ -119,7 +115,7 @@ test('law B lets the jack capture only a matching jack without a joker', () => {
     field: ['J_hearts']
   });
   game.playCard(0, 'J_spades');
-  assert.equal(game.state.scores[0], 2);
+  assert.equal(game.state.scores[0], 22);
   assert.equal(game.state.field.length, 0);
 });
 

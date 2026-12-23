@@ -149,10 +149,11 @@ function rulesHtml() {
     </ul>
     <h3>الباصرة</h3>
     <ul>
-      <li>ورقة عادية على ميدان فارغ: +10 نقاط + قيمة الورقة.</li>
-      <li>ولد J: +20 نقطة + قيمة الورقة.</li>
-      <li>آس A: +10 نقاط + قيمته الأصلية 1.</li>
-      <li>جوكر على ميدان فارغ: تنتهي المباراة فورًا ويفوز الخصم.</li>
+      <li>الباصرة: يرمي لاعب ورقة على ميدان فارغ، ويطابقها اللاعب الذي بعده.</li>
+      <li>الورقة العادية: +10 نقاط + قيمة الورقتين.</li>
+      <li>ولد J: +20 نقطة + قيمة الورقتين.</li>
+      <li>آس A: +10 نقاط + قيمة الآسين.</li>
+      <li>جوكر يطابق جوكرًا وحيدًا: تنتهي المباراة ويفوز من طابقه.</li>
     </ul>
     <h3>نقاط الدورة — 36 نقطة</h3>
     <ul>
@@ -438,7 +439,7 @@ function describeAction(action) {
     case 'capture': return `${name} أخذ الميدان${action.points ? ` · +${action.points} نقطة` : ''}`;
     case 'basira': return `${name} باصرة ${card?.name || ''} · +${action.gained} نقطة`;
     case 'blocked': return 'القانون B: الولد لا يأخذ ميدانًا فيه جوكر';
-    case 'jokerLoss': return `جوكر على الميدان الفارغ! فاز ${teamName(action.winnerTeam)}`;
+    case 'jokerWin': return `باصرة جوكر! فاز ${teamName(action.winnerTeam)}`;
     case 'redeal': return `توزيع جديد: 6 أوراق لكل لاعب مع بقاء الميدان`;
     case 'roundStart': return action.tieBreak ? 'جولة فاصلة ملكية!' : `حصة جديدة ${action.round}`;
     case 'roundEnd': return `نهاية الحصة${action.points ? ` · آخر آخذ +${action.points}` : ''}`;
@@ -549,7 +550,7 @@ function renderStatus() {
   } else {
     message = describeAction(state.lastAction) || `${seatName(state.currentTurn)} دوره`;
     if (state.status === 'playing') message += ` · دور ${seatName(state.currentTurn)}`;
-    if (state.lastAction?.type === 'blocked' || state.lastAction?.type === 'jokerLoss') status.classList.add('alert');
+    if (state.lastAction?.type === 'blocked' || state.lastAction?.type === 'jokerWin') status.classList.add('alert');
     if (state.lastAction?.type === 'capture' || state.lastAction?.type === 'basira') status.classList.add('success');
   }
   status.textContent = message;
@@ -592,7 +593,7 @@ function playActionSound(action) {
   if (action.type === 'capture') audio.play('capture');
   else if (action.type === 'basira') audio.play('basira');
   else if (action.type === 'blocked') audio.play('alert');
-  else if (action.type === 'jokerLoss') audio.play('lose');
+  else if (action.type === 'jokerWin') audio.play('win');
   else if (action.type === 'redeal' || action.type === 'roundStart') audio.play('deal');
   else if (action.type === 'gameOver') audio.play('win');
   else audio.play('throw');

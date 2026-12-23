@@ -107,10 +107,9 @@ export class RimzaGame {
   getCardAction(seat, cardId) {
     const card = getCard(cardId);
     if (!this.state.hands[seat]?.includes(cardId)) return 'invalid';
-    if (!this.state.field.length) {
-      if (card.rank === 'joker') return 'loss';
-      return 'basira';
-    }
+    if (!this.state.field.length) return 'play';
+    const sole = this.state.field.length === 1 ? getCard(this.state.field[0].id) : null;
+    if (sole && sole.rank === card.rank) return card.rank === 'joker' ? 'win' : 'basira';
     const top = this.state.field[this.state.field.length - 1];
     const fieldHasJoker = this.state.field.some(entry => getCard(entry.id).rank === 'joker');
     if (card.rank === 'J') {
@@ -132,21 +131,25 @@ export class RimzaGame {
     hand.splice(cardIndex, 1);
     const team = teamOfSeat(seat);
 
-    if (!state.field.length) {
+    // الباصرة: مطابقة الورقة الوحيدة التي رُميت على ميدان فارغ
+    const sole = state.field.length === 1 ? getCard(state.field[0].id) : null;
+    if (sole && sole.rank === card.rank) {
+      const capturedIds = [state.field[0].id, cardId];
+      state.field.length = 0;
+      state.captured[seat].push(...capturedIds);
+      state.lastCapturer = seat;
       if (card.rank === 'joker') {
         state.status = 'gameOver';
-        state.winnerTeam = 1 - team;
-        state.lastAction = { type: 'jokerLoss', seat, cardId, winnerTeam: state.winnerTeam };
+        state.winnerTeam = team;
+        state.lastAction = { type: 'jokerWin', seat, cardId, winnerTeam: team };
         state.log.push(state.lastAction);
         return { ok: true, action: state.lastAction, state: this.serialize() };
       }
       const bonus = card.rank === 'J' ? 20 : 10;
-      const points = cardPoints(cardId);
+      const points = capturedIds.reduce((total, id) => total + cardPoints(id), 0);
       const gained = bonus + points;
       state.scores[team] += gained;
-      state.captured[seat].push(cardId);
-      state.lastCapturer = seat;
-      state.lastAction = { type: 'basira', seat, cardId, bonus, points, gained };
+      state.lastAction = { type: 'basira', seat, cardId, capturedIds, bonus, points, gained };
       state.log.push(state.lastAction);
       const action = state.lastAction;
       this.afterMove();
@@ -159,13 +162,13 @@ export class RimzaGame {
     let blocked = false;
     if (card.rank === 'J') {
       if (state.law === 'A') {
-        captures = true;
+        captures = Boolean(top);
       } else {
-        captures = !fieldHasJoker && getCard(top.id).rank === 'J';
+        captures = Boolean(top) && !fieldHasJoker && getCard(top.id).rank === 'J';
         blocked = fieldHasJoker;
       }
     } else {
-      captures = getCard(top.id).rank === card.rank;
+      captures = Boolean(top) && getCard(top.id).rank === card.rank;
     }
 
     if (captures) {

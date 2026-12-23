@@ -40,8 +40,8 @@ python3 -m http.server 8080
 1. فعّل providers Google وEmail/Password من Authentication.
 2. أنشئ Cloud Firestore وFirebase Storage وCloud Messaging.
 3. أضف نطاق موقعك إلى Authorized domains.
-4. أضف `apiKey` و`messagingVapidKey` محليًا إلى `firebase-config.js` عند الحاجة. **لا تcommit مفاتيح API أو مفاتيح VAPID إلى المستودع العام.**
-5. انشر قواعد الأمان:
+4. أضف `apiKey` و`messagingVapidKey` محليًا عند الحاجة. لبناء Capacitor انسخ الملف إلى `firebase-config.local.js` وعبئه هناك؛ الملف مستثنى من Git. **لا تcommit أي مفاتيح API أو VAPID إلى المستودع العام.**
+5. بعد مراجعة قواعد الأمان والموافقة عليها، انشرها:
 
 ```bash
 firebase deploy --only firestore:rules
@@ -53,6 +53,10 @@ firebase deploy --only storage
 الربط الفعلي والاختبار على مشروعك يحتاج `apiKey` صالحًا وخدمات مفعّلة وقواعد منسوخة. اختبارات `npm test` تشمل تهيئة SDK بنماذج تجريبية ولا تتصل بمشروع حقيقي.
 
 اللعب الأوفلاين لا يحتاج Firebase ويعمل دون إنترنت بعد أول تحميل.
+
+## Capacitor للأندرويد وiOS
+
+المشروعان `android/` و`ios/` مُجهزان عبر Capacitor 8 مع Firebase Authentication وMessaging. الهوية المقترحة `com.rimza.royalbasira`. بعد تعديل الويب نفّذ `npm run capacitor:sync`، وتفاصيل Firebase والتوقيع وAPK/AAB/IPA في `NATIVE_SETUP.md`.
 
 ## التثبيت
 

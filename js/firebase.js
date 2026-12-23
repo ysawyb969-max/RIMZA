@@ -8,6 +8,7 @@ import {
   signOut as firebaseSignOut,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithCredential,
   updateProfile
 } from 'firebase/auth';
 import {
@@ -33,6 +34,9 @@ import {
 } from 'firebase/firestore';
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { getMessaging, getToken, onMessage, isSupported as isMessagingSupported } from 'firebase/messaging';
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { FirebaseMessaging } from '@capacitor-firebase/messaging';
 import { RimzaGame } from './game.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -92,6 +96,7 @@ export class FirebaseOnline {
     this.unsubscribePosts = null;
     this.currentRoomCode = null;
     this.applyingRequest = false;
+    this.nativeListenersRegistered = false;
   }
 
   get user() {
@@ -135,6 +140,15 @@ export class FirebaseOnline {
 
   async signIn() {
     this.services = this.services || await loadServices();
+    if (Capacitor.isNativePlatform()) {
+      const result = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+      const credential = result.credential;
+      if (!credential?.idToken && !credential?.accessToken) throw new Error('Google sign-in failed');
+      return signInWithCredential(
+        this.services.auth,
+        GoogleAuthProvider.credential(credential.idToken, credential.accessToken)
+      );
+    }
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     try {
@@ -167,6 +181,7 @@ export class FirebaseOnline {
     this.unsubscribeRoom = null;
     this.unsubscribePosts = null;
     this.currentRoomCode = null;
+    if (Capacitor.isNativePlatform()) await FirebaseAuthentication.signOut().catch(() => {});
     await firebaseSignOut(this.services.auth);
   }
 
@@ -454,6 +469,7 @@ export class FirebaseOnline {
 
   async enableNotifications() {
     const user = await this.readyUser();
+    if (Capacitor.isNativePlatform()) return this.enableNativeNotifications(user);
     if (!('Notification' in globalThis)) throw new Error('Notifications are not supported');
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') throw new Error('Notification permission denied');
@@ -464,12 +480,39 @@ export class FirebaseOnline {
     const messaging = getMessaging(this.services.app);
     const token = await getToken(messaging, { vapidKey: config.messagingVapidKey, serviceWorkerRegistration: registration });
     if (!token) throw new Error('Could not get FCM token');
-    await setDoc(doc(this.services.db, 'users', user.uid, 'fcmTokens', token), {
+    await setDoc(doc(this.services.db, 'users', user.uid, 'fcmTokens', encodeURIComponent(token)), {
       uid: user.uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     });
     onMessage(messaging, payload => this.callbacks.onNotification?.(payload));
+    return true;
+  }
+
+  async enableNativeNotifications(user) {
+    const permission = await FirebaseMessaging.requestPermissions();
+    if (permission.receive !== 'granted') throw new Error('Notification permission denied');
+    const { token } = await FirebaseMessaging.getToken();
+    if (!token) throw new Error('Could not get FCM token');
+    const saveToken = async value => setDoc(doc(this.services.db, 'users', user.uid, 'fcmTokens', encodeURIComponent(value)), {
+      uid: user.uid,
+      platform: 'native',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    await saveToken(token);
+    if (!this.nativeListenersRegistered) {
+      this.nativeListenersRegistered = true;
+      await FirebaseMessaging.addListener('tokenReceived', event => {
+        if (event.token) saveToken(event.token).catch(error => this.callbacks.onError?.(error));
+      });
+      await FirebaseMessaging.addListener('notificationReceived', event => {
+        this.callbacks.onNotification?.({ notification: event.notification });
+      });
+      await FirebaseMessaging.addListener('notificationActionPerformed', event => {
+        this.callbacks.onNotification?.({ notification: event.notification });
+      });
+    }
     return true;
   }
 }
